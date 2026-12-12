@@ -1,0 +1,138 @@
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { FlatList, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { CafeCard } from '@/components/CafeCard';
+import { CafeMap } from '@/components/CafeMap';
+import { Chip } from '@/components/Chip';
+import { SearchBox } from '@/components/SearchBox';
+import { franchiseCafesOf, groupByBrand, localCafesOf, searchCafes, tagsIn } from '@/data/cafes';
+import { cityById } from '@/data/regions';
+import { color } from '@/lib/theme';
+
+type Kind = 'local' | 'franchise';
+type ViewMode = 'list' | 'map';
+
+/** 도시별 카페: 로컬 카페가 기본, 프랜차이즈는 따로 브랜드별로 모아 보기 */
+export default function CityScreen() {
+  const { cityId } = useLocalSearchParams<{ cityId: string }>();
+  const city = cityById(cityId);
+  const [kind, setKind] = useState<Kind>('local');
+  const [mode, setMode] = useState<ViewMode>('list');
+  const [query, setQuery] = useState('');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [tag, setTag] = useState<string | null>(null);
+
+  const local = useMemo(() => localCafesOf(cityId), [cityId]);
+  const franchise = useMemo(() => franchiseCafesOf(cityId), [cityId]);
+  const pool = kind === 'local' ? local : franchise;
+  const tags = useMemo(() => tagsIn(pool), [pool]);
+
+  const shown = useMemo(() => {
+    let list = query.trim() ? searchCafes(query, pool) : pool;
+    if (verifiedOnly) list = list.filter((c) => c.status === 'verified');
+    if (tag) list = list.filter((c) => c.tags.includes(tag));
+    return list;
+  }, [pool, query, verifiedOnly, tag]);
+
+  if (!city) return <Text style={{ padding: 20 }}>도시를 찾을 수 없어요.</Text>;
+
+  const switchKind = (k: Kind) => {
+    setKind(k);
+    setTag(null);
+    setVerifiedOnly(false);
+  };
+
+  const header = (
+    <View style={s.top}>
+      <View style={s.segment}>
+        <Seg label={`로컬 카페 ${local.length}`} on={kind === 'local'} onPress={() => switchKind('local')} />
+        <Seg label={`프랜차이즈 ${franchise.length}`} on={kind === 'franchise'} onPress={() => switchKind('franchise')} />
+      </View>
+
+      <View style={s.searchRow}>
+        <View style={{ flex: 1 }}>
+          <SearchBox value={query} onChangeText={setQuery} placeholder={`${city.name}에서 이름·동네·메뉴 검색`} />
+        </View>
+        <Pressable style={s.modeBtn} onPress={() => setMode(mode === 'list' ? 'map' : 'list')}>
+          <Text style={s.modeText}>{mode === 'list' ? '지도' : '목록'}</Text>
+        </Pressable>
+      </View>
+
+      {kind === 'local' && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+          <Chip label="전체" on={!verifiedOnly && !tag} onPress={() => { setVerifiedOnly(false); setTag(null); }} />
+          <Chip label="직접 확인" on={verifiedOnly} onPress={() => setVerifiedOnly(!verifiedOnly)} />
+          {tags.map((t) => (
+            <Chip key={t} label={`#${t}`} on={tag === t} onPress={() => setTag(tag === t ? null : t)} />
+          ))}
+        </ScrollView>
+      )}
+      {query.trim() ? <Text style={s.count}>검색 결과 {shown.length}곳</Text> : null}
+    </View>
+  );
+
+  const empty = <Text style={s.empty}>조건에 맞는 카페가 없어요.</Text>;
+  const sep = () => <View style={{ height: 10 }} />;
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Stack.Screen options={{ title: `${city.name} 카페` }} />
+      {header}
+
+      {mode === 'map' ? (
+        <View style={s.mapWrap}>
+          <CafeMap cafes={shown} />
+        </View>
+      ) : kind === 'local' ? (
+        <FlatList
+          data={shown}
+          keyExtractor={(c) => c.id}
+          contentContainerStyle={s.list}
+          ItemSeparatorComponent={sep}
+          ListEmptyComponent={empty}
+          renderItem={({ item }) => <CafeCard cafe={item} />}
+        />
+      ) : (
+        <SectionList
+          sections={groupByBrand(shown)}
+          keyExtractor={(c) => c.id}
+          contentContainerStyle={s.list}
+          ItemSeparatorComponent={sep}
+          ListEmptyComponent={empty}
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section }) => (
+            <Text style={s.brand}>{section.title} <Text style={s.brandCount}>{section.data.length}곳</Text></Text>
+          )}
+          renderItem={({ item }) => <CafeCard cafe={item} />}
+        />
+      )}
+    </View>
+  );
+}
+
+function Seg({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[s.seg, on && s.segOn]}>
+      <Text style={[s.segText, on && s.segTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  top: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 10, gap: 10 },
+  segment: { flexDirection: 'row', backgroundColor: color.brandSoft, borderRadius: 12, padding: 4 },
+  seg: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 9 },
+  segOn: { backgroundColor: color.card },
+  segText: { fontSize: 14, color: color.sub, fontWeight: '600' },
+  segTextOn: { color: color.brand, fontWeight: '800' },
+  searchRow: { flexDirection: 'row', gap: 8 },
+  modeBtn: { backgroundColor: color.brand, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
+  modeText: { color: '#fff', fontWeight: '700' },
+  chips: { gap: 8 },
+  count: { fontSize: 13, color: color.sub },
+  list: { paddingHorizontal: 16, paddingBottom: 48 },
+  mapWrap: { flex: 1, marginHorizontal: 16, marginBottom: 16, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: color.line },
+  brand: { fontSize: 16, fontWeight: '800', color: color.ink, marginTop: 14, marginBottom: 8 },
+  brandCount: { fontSize: 13, fontWeight: '600', color: color.sub },
+  empty: { textAlign: 'center', color: color.sub, marginTop: 40 },
+});
