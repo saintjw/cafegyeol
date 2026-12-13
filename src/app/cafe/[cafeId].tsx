@@ -3,6 +3,7 @@ import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimen
 import { cafeById } from '@/data/cafes';
 import { useFavorites } from '@/lib/favorites';
 import { photoKindLabel, photosOf } from '@/lib/photos';
+import { briefPoints } from '@/lib/summary';
 import { color, naverMapUrl, won } from '@/lib/theme';
 import type { Ratings } from '@/types/cafe';
 
@@ -26,6 +27,8 @@ export default function CafeScreen() {
   const site = cafe.website;
   const siteLabel = site?.includes('instagram.com') ? '인스타그램' : '홈페이지';
   const photos = photosOf(cafe);
+  const pros = briefPoints(cafe.curated?.reviewPros);
+  const cons = briefPoints(cafe.curated?.reviewCons);
   const photoW = Math.min(width, 720) - 40 - (photos.length > 1 ? 40 : 0);
 
   return (
@@ -75,6 +78,26 @@ export default function CafeScreen() {
             <Text style={s.tel}>☎ {cafe.telephone}</Text>
           </Pressable>
         ) : null}
+
+        {/* 리뷰 요약 (시트 큐레이션) */}
+        {(pros.length > 0 || cons.length > 0) && (
+          <View style={s.summary}>
+            <Text style={s.summaryTitle}>한눈에 보기</Text>
+            {pros.length > 0 && (
+              <View style={s.sumRow}>
+                <Text style={[s.sumTag, s.sumGood]}>좋은 점</Text>
+                <Text style={s.sumText}>{pros.join(' · ')}</Text>
+              </View>
+            )}
+            {cons.length > 0 && (
+              <View style={s.sumRow}>
+                <Text style={[s.sumTag, s.sumBad]}>아쉬운 점</Text>
+                <Text style={s.sumText}>{cons.join(' · ')}</Text>
+              </View>
+            )}
+            <Text style={s.sumNote}>공개 후기 요약{cafe.curated?.collectedAt ? ` · ${cafe.curated.collectedAt} 기준` : ''}</Text>
+          </View>
+        )}
 
         {!verified && (
           <View style={s.notice}>
@@ -168,6 +191,14 @@ const s = StyleSheet.create({
   addr: { fontSize: 14, color: color.sub, marginTop: 6 },
   tags: { fontSize: 13, color: color.accent, marginTop: 8 },
   keywords: { fontSize: 12, color: color.sub, marginTop: 4, lineHeight: 18 },
+  summary: { backgroundColor: color.card, borderRadius: 14, borderWidth: 1, borderColor: color.line, padding: 14, marginTop: 16, gap: 8 },
+  summaryTitle: { fontSize: 15, fontWeight: '800', color: color.ink },
+  sumRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  sumTag: { fontSize: 11, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', marginTop: 1 },
+  sumGood: { backgroundColor: '#E3F0E8', color: color.ok },
+  sumBad: { backgroundColor: '#F6E8DC', color: '#A35A2A' },
+  sumText: { flex: 1, fontSize: 14, color: color.ink, lineHeight: 20 },
+  sumNote: { fontSize: 11, color: color.sub },
   actions: { flexDirection: 'row', gap: 8, marginTop: 16 },
   btn: { borderWidth: 1, borderColor: color.line, backgroundColor: color.card, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   btnText: { color: color.ink, fontWeight: '600' },

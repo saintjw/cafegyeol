@@ -1,16 +1,37 @@
-import { Link } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { franchiseCafesOf, localCafesOf } from '@/data/cafes';
-import { citiesOf, provinces } from '@/data/regions';
+import { Link, Stack } from 'expo-router';
+import { useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Intro } from '@/components/Intro';
+import { allCafes, franchiseCafesOf, localCafesOf } from '@/data/cafes';
+import { cityPhotos } from '@/data/city-photos.generated';
+import { cities, citiesOf, provinces } from '@/data/regions';
 import { useFavorites } from '@/lib/favorites';
 import { color } from '@/lib/theme';
 
-/** 첫 화면: 도 → 도시 선택 */
+/** 앱을 켤 때 한 번만 소개 화면을 보여 준다 (뒤로 와도 다시 안 뜸) */
+let introSeen = false;
+
+/** 첫 화면: 소개 → 도 → 도시 선택 */
 export default function RegionScreen() {
   const { ids } = useFavorites();
+  const [showIntro, setShowIntro] = useState(!introSeen);
+
+  if (showIntro) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <Intro
+          cafeCount={allCafes().filter((c) => !c.isFranchise).length}
+          cityCount={cities.length}
+          onStart={() => { introSeen = true; setShowIntro(false); }}
+        />
+      </>
+    );
+  }
 
   return (
     <ScrollView contentContainerStyle={s.wrap}>
+      <Stack.Screen options={{ headerShown: true }} />
       <Text style={s.lead}>어느 도시의 카페가 궁금하세요?</Text>
 
       <Link href="/search" asChild>
@@ -36,10 +57,16 @@ export default function RegionScreen() {
             <View style={s.cityGrid}>
               {citiesOf(p.id).map((c) => (
                 <Link key={c.id} href={{ pathname: '/city/[cityId]', params: { cityId: c.id } }} asChild>
-                  <Pressable style={({ pressed }) => [s.city, pressed && s.pressed]}>
-                    <Text style={s.cityName}>{c.name}</Text>
-                    <Text style={s.cityIntro} numberOfLines={2}>{c.intro}</Text>
-                    <Text style={s.cityCount}>로컬 {localCafesOf(c.id).length} · 프랜차이즈 {franchiseCafesOf(c.id).length}</Text>
+                  <Pressable style={s.city}>
+                    {cityPhotos[c.id] && <Image source={cityPhotos[c.id].source} style={s.cityPhoto} resizeMode="cover" />}
+                    <View style={s.cityBody}>
+                      <Text style={s.cityName}>{c.name}</Text>
+                      <Text style={s.cityIntro} numberOfLines={2}>{c.intro}</Text>
+                      <Text style={s.cityCount}>
+                        로컬 {localCafesOf(c.id).length}
+                        {franchiseCafesOf(c.id).length ? ` · 프랜차이즈 ${franchiseCafesOf(c.id).length}` : ''}
+                      </Text>
+                    </View>
                   </Pressable>
                 </Link>
               ))}
@@ -47,6 +74,8 @@ export default function RegionScreen() {
           )}
         </View>
       ))}
+
+      <Text style={s.credit}>도시 사진: 한국관광공사 (공공누리 제1·3유형)</Text>
     </ScrollView>
   );
 }
@@ -71,10 +100,12 @@ const s = StyleSheet.create({
   soon: { fontSize: 12, color: color.sub, borderWidth: 1, borderColor: color.line, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
   cityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   city: {
-    width: '48%', backgroundColor: color.card, borderRadius: 14, padding: 14,
+    width: '48%', backgroundColor: color.card, borderRadius: 14, overflow: 'hidden',
     borderWidth: 1, borderColor: color.line,
   },
-  pressed: { opacity: 0.7 },
+  cityPhoto: { width: '100%', height: 100, backgroundColor: color.line },
+  cityBody: { padding: 12 },
+  credit: { fontSize: 11, color: color.sub, marginTop: 8, textAlign: 'center' },
   cityName: { fontSize: 18, fontWeight: '700', color: color.brand },
   cityIntro: { fontSize: 13, color: color.sub, marginTop: 4, minHeight: 34 },
   cityCount: { fontSize: 12, color: color.accent, marginTop: 8, fontWeight: '600' },

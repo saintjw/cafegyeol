@@ -36,7 +36,8 @@
     "collect:picks": "node scripts/collect-picks.mjs",
     "sheet:export": "node scripts/export-sheet.mjs",
     "curated": "python scripts/curated/convert_to_cafegyeol.py --app src/data && node scripts/curated/merge-curated.mjs",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "city-photos": "node scripts/fetch-city-photos.mjs"
   },
   "private": true
 }

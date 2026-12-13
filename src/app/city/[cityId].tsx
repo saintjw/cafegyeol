@@ -1,11 +1,12 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, ImageBackground, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { CafeCard } from '@/components/CafeCard';
 import { CafeMap } from '@/components/CafeMap';
 import { Chip } from '@/components/Chip';
 import { SearchBox } from '@/components/SearchBox';
 import { franchiseCafesOf, groupByBrand, localCafesOf, searchCafes, themesIn } from '@/data/cafes';
+import { cityPhotos } from '@/data/city-photos.generated';
 import { cityById } from '@/data/regions';
 import { color } from '@/lib/theme';
 
@@ -42,8 +43,17 @@ export default function CityScreen() {
     setVerifiedOnly(false);
   };
 
+  const photo = cityPhotos[city.id];
   const header = (
     <View style={s.top}>
+      {photo && (
+        <ImageBackground source={photo.source} style={s.hero} imageStyle={s.heroImg} resizeMode="cover">
+          <View style={s.heroShade} />
+          <Text style={s.heroName}>{city.name}</Text>
+          <Text style={s.heroIntro} numberOfLines={1}>{city.intro}</Text>
+          <Text style={s.heroCredit} numberOfLines={1}>{photo.title} · 사진 {photo.credit} ({photo.license})</Text>
+        </ImageBackground>
+      )}
       <View style={s.segment}>
         <Seg label={`로컬 카페 ${local.length}`} on={kind === 'local'} onPress={() => switchKind('local')} />
         <Seg label={`프랜차이즈 ${franchise.length}`} on={kind === 'franchise'} onPress={() => switchKind('franchise')} />
@@ -120,6 +130,12 @@ function Seg({ label, on, onPress }: { label: string; on: boolean; onPress: () =
 
 const s = StyleSheet.create({
   top: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 10, gap: 10 },
+  hero: { height: 132, justifyContent: 'flex-end', padding: 14, borderRadius: 14, overflow: 'hidden' },
+  heroImg: { borderRadius: 14, width: '100%', height: '100%' },
+  heroShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(30, 20, 14, 0.38)' },
+  heroName: { color: '#fff', fontSize: 24, fontWeight: '800' },
+  heroIntro: { color: '#F6EDE1', fontSize: 13, marginTop: 2, fontWeight: '600' },
+  heroCredit: { color: 'rgba(255,255,255,0.75)', fontSize: 10, marginTop: 6 },
   segment: { flexDirection: 'row', backgroundColor: color.brandSoft, borderRadius: 12, padding: 4 },
   seg: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 9 },
   segOn: { backgroundColor: color.card },

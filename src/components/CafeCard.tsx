@@ -15,7 +15,7 @@ export function CafeCard({ cafe, showCity }: { cafe: CafeView; showCity?: boolea
 
   return (
     <Link href={{ pathname: '/cafe/[cafeId]', params: { cafeId: cafe.id } }} asChild>
-      <Pressable style={({ pressed }) => [s.card, pressed && { opacity: 0.75 }]}>
+      <Pressable style={s.card}>
         <View style={{ flexDirection: 'row', gap: 12 }}>
         {thumb && <Image source={thumb.source} style={s.thumb} />}
         <View style={{ flex: 1 }}>
