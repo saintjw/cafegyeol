@@ -1,4 +1,6 @@
 import type { Cafe, CafeView, PickInfo } from '@/types/cafe';
+import curatedCafes from './cafes.curated.json';
+import links from './curated-links.json';
 import franchiseList from './franchises.json';
 import generated from './cafes.generated.json';
 import manualCafes from './manual.json';
@@ -8,7 +10,9 @@ import { sampleCafes } from './samples';
 
 /**
  * 데이터 합치는 순서
+ * 0) cafes.curated.json   : 구글 시트 큐레이션 (npm run curated). 기본 데이터
  * 1) cafes.generated.json : npm run collect:naver 결과 (네이버 검색 API 기본 정보)
+ *    → curated-links.json 에서 큐레이션과 같은 곳(matched)·숨길 곳(hidden)은 뺀다
  * 2) manual.json          : 네이버에 없어서 관리자 페이지에서 직접 추가한 카페
  * 3) overrides.json       : 직접 방문해서 채운 메뉴·평가·분류 (id 기준으로 덮어씀)
  * 4) 수집 데이터가 없는 도시는 샘플을 보여 줌
@@ -16,11 +20,22 @@ import { sampleCafes } from './samples';
  */
 const manual = overrides as Record<string, Partial<Cafe>>;
 const pickData = picks as { attach: Record<string, PickInfo>; added: Cafe[] };
-const base: Cafe[] = [...(generated as Cafe[]), ...pickData.added, ...(manualCafes as Cafe[])];
+const linkData = links as { matched: Record<string, string>; hidden: string[] };
+const replaced = new Set([...Object.keys(linkData.matched), ...linkData.hidden]);
+/** 큐레이션 ID → 예전 네이버 ID들 (자동 추천 정보를 이어 붙이려고) */
+const formerIds = new Map<string, string[]>();
+for (const [naverId, curatedId] of Object.entries(linkData.matched)) {
+  formerIds.set(curatedId, [...(formerIds.get(curatedId) ?? []), naverId]);
+}
+const base: Cafe[] = [
+  ...(curatedCafes as Cafe[]),
+  ...[...(generated as Cafe[]), ...pickData.added].filter((c) => !replaced.has(c.id)),
+  ...(manualCafes as Cafe[]),
+];
 
 /** 자동 추천 정보는 빈 칸만 채운다. 직접 입력한 내용(overrides)이 항상 우선 */
 function withPick(c: Cafe): Cafe {
-  const p = pickData.attach[c.id];
+  const p = [c.id, ...(formerIds.get(c.id) ?? [])].map((id) => pickData.attach[id]).find(Boolean);
   if (!p) return c;
   const from = new Set<string>();
   const fill = <T,>(mine: T | undefined, auto: T | undefined, empty: (v: T | undefined) => boolean) => {
@@ -69,8 +84,8 @@ const toView = (c: Cafe): CafeView => {
 
 const all: CafeView[] = withSamples.filter((c) => !c.hidden).map(toView);
 
-/** 직접 확인 → 추천(관광공사·지자체) → 나머지, 같은 순위는 이름순 */
-const rank = (c: CafeView) => (c.status === 'verified' ? 0 : c.pick?.length ? 1 : 2);
+/** 직접 확인 → 큐레이션·추천(관광공사·지자체) → 나머지, 같은 순위는 이름순 */
+const rank = (c: CafeView) => (c.status === 'verified' ? 0 : c.curated || c.pick?.length ? 1 : 2);
 const order = (a: CafeView, b: CafeView) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'ko');
 
 export const cafesOf = (cityId: string) => all.filter((c) => c.cityId === cityId).sort(order);
@@ -107,6 +122,8 @@ export function searchCafes(query: string, pool: CafeView[] = all) {
         norm(c.roadAddress),
         norm(c.address),
         norm(c.category),
+        norm(c.curated?.area),
+        norm(c.curated?.mainMenu),
         ...c.tags.map(norm),
         ...c.signature.map((m) => norm(m.name)),
         ...c.menu.flatMap((s) => s.items.map((m) => norm(m.name))),

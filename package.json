@@ -34,7 +34,9 @@
     "collect:naver": "node scripts/collect-naver.mjs",
     "admin": "node scripts/admin/server.mjs",
     "collect:picks": "node scripts/collect-picks.mjs",
-    "sheet:export": "node scripts/export-sheet.mjs"
+    "sheet:export": "node scripts/export-sheet.mjs",
+    "curated": "python scripts/curated/convert_to_cafegyeol.py --app src/data && node scripts/curated/merge-curated.mjs",
+    "lint": "expo lint"
   },
   "private": true
 }

@@ -7,6 +7,8 @@ import ExcelJS from 'exceljs';
 
 export const root = path.resolve(import.meta.dirname, '../..');
 export const FILES = {
+  curated: path.join(root, 'src/data/cafes.curated.json'),
+  links: path.join(root, 'src/data/curated-links.json'),
   generated: path.join(root, 'src/data/cafes.generated.json'),
   manual: path.join(root, 'src/data/manual.json'),
   overrides: path.join(root, 'src/data/overrides.json'),
@@ -19,10 +21,24 @@ const readJson = (f, fallback) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync
 export const norm = (s = '') => String(s).toLowerCase().replace(/[\s·.,()\-_/]/g, '');
 export const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
 
+/**
+ * 앱(src/data/cafes.ts)과 같은 기준의 기본 카페 목록 (manual.json 제외):
+ * 큐레이션 + 네이버 수집·추천 추가분 중 큐레이션으로 대체(matched)·숨김(hidden)되지 않은 곳
+ */
+export function baseCafes() {
+  const links = readJson(FILES.links, { matched: {}, hidden: [] });
+  const replaced = new Set([...Object.keys(links.matched), ...links.hidden]);
+  const picks = readJson(FILES.picks, { attach: {}, added: [] });
+  return [
+    ...readJson(FILES.curated, []),
+    ...[...readJson(FILES.generated, []), ...picks.added].filter((c) => !replaced.has(c.id)),
+  ];
+}
+
 /** 관리자 서버와 같은 기준으로 현재 데이터 읽기 */
 export function loadState() {
   const picks = readJson(FILES.picks, { attach: {}, added: [] });
-  const cafes = [...readJson(FILES.generated, []), ...picks.added, ...readJson(FILES.manual, [])];
+  const cafes = [...baseCafes(), ...readJson(FILES.manual, [])];
   const cities = [...fs.readFileSync(FILES.regions, 'utf8').matchAll(/\{ id: '([a-z]+)', provinceId: '[a-z]+', name: '([^']+)'/g)]
     .map((m) => ({ id: m[1], name: m[2] }));
   const brands = readJson(FILES.franchises, { brands: [] }).brands;

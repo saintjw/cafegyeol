@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
-import { exportWorkbook, readUpload, computeChanges, applyPatch, norm, today } from './sheet.mjs';
+import { exportWorkbook, readUpload, computeChanges, applyPatch, norm, today, baseCafes } from './sheet.mjs';
 
 let lastImport = null; // 마지막 엑셀 미리보기 (반영 전 확인용)
 
@@ -92,7 +92,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && p === '/api/data') {
       return send(res, 200, {
-        cafes: [...readJson(F.generated), ...(fs.existsSync(F.picks) ? readJson(F.picks).added : []), ...readJson(F.manual)],
+        cafes: [...baseCafes(), ...readJson(F.manual)],
         picks: fs.existsSync(F.picks) ? readJson(F.picks).attach : {},
         overrides: readJson(F.overrides),
         franchises: readJson(F.franchises).brands,
@@ -118,7 +118,7 @@ const server = http.createServer(async (req, res) => {
       if (!c?.name || !c?.cityId) return send(res, 400, { error: '이름과 도시는 꼭 필요해요' });
       const list = readJson(F.manual);
       const id = `${c.cityId}-m${crypto.createHash('sha1').update(`${c.name}|${c.roadAddress ?? ''}`).digest('hex').slice(0, 9)}`;
-      const exists = [...readJson(F.generated), ...(fs.existsSync(F.picks) ? readJson(F.picks).added : []), ...list].some((x) => x.id === id);
+      const exists = [...baseCafes(), ...list].some((x) => x.id === id);
       if (exists) return send(res, 409, { error: '이미 있는 카페예요', id });
       list.push({
         id, cityId: c.cityId, name: c.name, category: c.category, roadAddress: c.roadAddress, address: c.address,
@@ -214,7 +214,7 @@ const server = http.createServer(async (req, res) => {
       }
       result.creates = result.creates.filter((c) => c.found);
       // 찾은 카페가 이미 목록에 있으면 새로 만들지 않고 그 카페에 넣는다
-      const known = [...readJson(F.generated), ...readJson(F.picks).added, ...readJson(F.manual)];
+      const known = [...baseCafes(), ...readJson(F.manual)];
       for (const c of result.creates) {
         const hit = known.find((k) => norm(k.name) === norm(c.found.name) && (k.roadAddress ?? '') === (c.found.roadAddress ?? ''));
         if (hit) c.existingId = hit.id;
@@ -231,7 +231,7 @@ const server = http.createServer(async (req, res) => {
       const overrides = readJson(F.overrides);
       for (const u of lastImport.updates) applyPatch(overrides, u.id, u.patch);
       const manualList = readJson(F.manual);
-      const existingIds = new Set([...readJson(F.generated), ...readJson(F.picks).added, ...manualList].map((x) => x.id));
+      const existingIds = new Set([...baseCafes(), ...manualList].map((x) => x.id));
       let created = 0;
       for (const c of lastImport.creates) {
         const f = c.found;

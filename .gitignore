@@ -41,3 +41,6 @@ yarn-error.*
 /android
 
 .env*.local
+
+# 큐레이션 변환 전체 결과 (npm run curated 로 다시 만듦, 5MB)
+scripts/curated/cafegyeol-cafes.json

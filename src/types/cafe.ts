@@ -1,8 +1,8 @@
 /** 카페결 데이터 구조. supabase/schema.sql 과 맞춰 둔다. */
 
 export type ProvinceId =
-  | 'gyeonggi' | 'gangwon' | 'chungbuk' | 'chungnam' | 'jeonbuk'
-  | 'jeonnam' | 'gyeongbuk' | 'gyeongnam' | 'jeju';
+  | 'seoul' | 'incheon' | 'gyeonggi' | 'gangwon' | 'daejeon' | 'sejong' | 'chungbuk' | 'chungnam'
+  | 'jeonbuk' | 'gwangju' | 'jeonnam' | 'daegu' | 'busan' | 'gyeongbuk' | 'gyeongnam' | 'jeju';
 
 export type Province = {
   id: ProvinceId;
@@ -62,6 +62,27 @@ export type PickInfo = {
   photos?: CafePhoto[];
 };
 
+/** 구글 시트 큐레이션(scripts/curated)에서 온 정보. 앱 화면용으로 줄인 것 */
+export type CuratedInfo = {
+  masterId: string; // 시트 마스터 ID (전북-군산-GS-001)
+  provinceId: ProvinceId;
+  area?: string; // 상권
+  closedDays?: string;
+  mainMenu?: string;
+  signatureEstimated?: boolean; // 시그니처가 공식 표기가 아니라 추정
+  priceRange?: string;
+  reviewPros?: string; // 리뷰 요약: 장점
+  reviewCons?: string; // 리뷰 요약: 아쉬운 점
+  naverVisitorReviews?: number;
+  naverVisitorReviewsLowerBound?: boolean; // '1,276 이상' 같은 하한 표기
+  naverBlogReviews?: number;
+  naverBlogReviewsLowerBound?: boolean;
+  naverReviewAt?: string; // 리뷰수 기준/조회일
+  sourceUrl?: string;
+  collectedAt?: string;
+  checkBeforeVisit?: boolean; // 출처마다 정보가 달라 방문 전 확인 필요
+};
+
 export type CafeStatus =
   | 'unvisited' // 네이버 검색 API로 가져온 기본 정보만 있음
   | 'verified'; // 직접 다녀와서 메뉴·평가를 채움
@@ -100,6 +121,8 @@ export type Cafe = {
   pick?: PickSource[];
   /** 시그니처·메뉴 등을 자동 정보에서 가져왔으면 그 출처 */
   infoFrom?: string[];
+  /** 구글 시트 큐레이션 정보 (큐레이션 카페만) */
+  curated?: CuratedInfo;
 };
 
 /** 앱이 실제로 쓰는 모양: 프랜차이즈 판단 결과가 붙어 있다 */
