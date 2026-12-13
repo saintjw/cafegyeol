@@ -8,10 +8,12 @@ import { SearchBox } from '@/components/SearchBox';
 import { FRANCHISE_READY, franchiseCafesOf, groupByBrand, localCafesOf, searchCafes, themesIn } from '@/data/cafes';
 import { cityPhotos } from '@/data/city-photos.generated';
 import { cityById } from '@/data/regions';
+import { byReviews } from '@/lib/reviews';
 import { color } from '@/lib/theme';
 
 type Kind = 'local' | 'franchise';
 type ViewMode = 'list' | 'map';
+type Sort = 'pick' | 'reviews';
 
 /** 도시별 카페: 로컬 카페가 기본, 프랜차이즈는 따로 브랜드별로 모아 보기 */
 export default function CityScreen() {
@@ -20,7 +22,7 @@ export default function CityScreen() {
   const [kind, setKind] = useState<Kind>('local');
   const [mode, setMode] = useState<ViewMode>('list');
   const [query, setQuery] = useState('');
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [sort, setSort] = useState<Sort>('pick');
   const [tag, setTag] = useState<string | null>(null);
 
   const local = useMemo(() => localCafesOf(cityId), [cityId]);
@@ -30,17 +32,15 @@ export default function CityScreen() {
 
   const shown = useMemo(() => {
     let list = query.trim() ? searchCafes(query, pool) : pool;
-    if (verifiedOnly) list = list.filter((c) => c.status === 'verified');
     if (tag) list = list.filter((c) => c.themes.includes(tag));
-    return list;
-  }, [pool, query, verifiedOnly, tag]);
+    return sort === 'reviews' ? byReviews(list) : list;
+  }, [pool, query, tag, sort]);
 
   if (!city) return <Text style={{ padding: 20 }}>도시를 찾을 수 없어요.</Text>;
 
   const switchKind = (k: Kind) => {
     setKind(k);
     setTag(null);
-    setVerifiedOnly(false);
   };
 
   const photo = cityPhotos[city.id];
@@ -76,14 +76,21 @@ export default function CityScreen() {
 
       {kind === 'local' && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-          <Chip label="전체" on={!verifiedOnly && !tag} onPress={() => { setVerifiedOnly(false); setTag(null); }} />
-          <Chip label="직접 확인" on={verifiedOnly} onPress={() => setVerifiedOnly(!verifiedOnly)} />
+          <Chip label="전체" on={!tag} onPress={() => setTag(null)} />
           {themes.map(({ theme, count }) => (
             <Chip key={theme} label={`${theme} ${count}`} on={tag === theme} onPress={() => setTag(tag === theme ? null : theme)} />
           ))}
         </ScrollView>
       )}
-      {query.trim() ? <Text style={s.count}>검색 결과 {shown.length}곳</Text> : null}
+      {(kind === 'local' || FRANCHISE_READY) && (
+        <View style={s.sortRow}>
+          <Text style={s.count}>{query.trim() ? `검색 결과 ${shown.length}곳` : `${shown.length}곳`}</Text>
+          <View style={s.sortBtns}>
+            <SortBtn label="추천순" on={sort === 'pick'} onPress={() => setSort('pick')} />
+            <SortBtn label="리뷰 많은 순" on={sort === 'reviews'} onPress={() => setSort('reviews')} />
+          </View>
+        </View>
+      )}
     </View>
   );
 
@@ -136,6 +143,14 @@ export default function CityScreen() {
   );
 }
 
+function SortBtn({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6}>
+      <Text style={[s.sortText, on && s.sortOn]}>{on ? '✓ ' : ''}{label}</Text>
+    </Pressable>
+  );
+}
+
 function Seg({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={[s.seg, on && s.segOn]}>
@@ -162,6 +177,10 @@ const s = StyleSheet.create({
   modeText: { color: '#fff', fontWeight: '700' },
   chips: { gap: 8 },
   count: { fontSize: 13, color: color.sub },
+  sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sortBtns: { flexDirection: 'row', gap: 14 },
+  sortText: { fontSize: 13, color: color.sub },
+  sortOn: { color: color.brand, fontWeight: '800' },
   list: { paddingHorizontal: 16, paddingBottom: 48 },
   mapWrap: { flex: 1, marginHorizontal: 16, marginBottom: 16, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: color.line },
   brand: { fontSize: 16, fontWeight: '800', color: color.ink, marginTop: 14, marginBottom: 8 },

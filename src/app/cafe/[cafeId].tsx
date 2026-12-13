@@ -1,8 +1,11 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { CafeThumb } from '@/components/CafeThumb';
 import { cafeById } from '@/data/cafes';
+import { cityById } from '@/data/regions';
 import { useFavorites } from '@/lib/favorites';
 import { photoKindLabel, photosOf } from '@/lib/photos';
+import { reviewLabel } from '@/lib/reviews';
 import { briefPoints } from '@/lib/summary';
 import { color, naverMapUrl, won } from '@/lib/theme';
 import type { Ratings } from '@/types/cafe';
@@ -27,6 +30,11 @@ export default function CafeScreen() {
   const site = cafe.website;
   const siteLabel = site?.includes('instagram.com') ? '인스타그램' : '홈페이지';
   const photos = photosOf(cafe);
+  const city = cityById(cafe.cityId);
+  const visitors = cafe.curated?.naverVisitorReviews;
+  const blogs = cafe.curated?.naverBlogReviews;
+  const closedDays = cafe.curated?.closedDays;
+  const priceRange = cafe.curated?.priceRange;
   const pros = briefPoints(cafe.curated?.reviewPros);
   const cons = briefPoints(cafe.curated?.reviewCons);
   const photoW = Math.min(width, 720) - 40 - (photos.length > 1 ? 40 : 0);
@@ -35,8 +43,8 @@ export default function CafeScreen() {
     <>
       <Stack.Screen options={{ title: cafe.name }} />
       <ScrollView contentContainerStyle={s.wrap}>
-        {/* 사진 (직접 촬영·사장님 제공만) */}
-        {photos.length > 0 && (
+        {/* 썸네일: 사진이 있으면 사진(직접 촬영·사장님 제공·공공누리), 없으면 그림 썸네일 */}
+        {photos.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={photoW + 10} decelerationRate="fast"
             style={s.photos} contentContainerStyle={{ gap: 10 }}>
             {photos.map((p) => (
@@ -48,38 +56,22 @@ export default function CafeScreen() {
               </View>
             ))}
           </ScrollView>
+        ) : (
+          <View style={{ marginBottom: 16 }}>
+            <CafeThumb cafe={cafe} height={150} showLabel />
+          </View>
         )}
 
-        {/* 기본 정보 */}
+        {/* 이름 · 상권 */}
         <Text style={s.name}>{cafe.name}</Text>
-        {cafe.category && <Text style={s.cat}>{cafe.category}</Text>}
-        {cafe.pick?.length && cafe.status !== 'verified' ? (
+        <Text style={s.area}>{[city?.name, cafe.curated?.area].filter(Boolean).join(' · ')}</Text>
+        <Text style={s.addr}>{cafe.roadAddress ?? cafe.address}</Text>
+        {cafe.pick?.length && !verified ? (
           <Text style={s.pickBadge}>관광 추천 · {cafe.pick.map((p) => p.label.split(' ')[0]).join(', ')}</Text>
         ) : null}
-        <Text style={s.addr}>{cafe.roadAddress ?? cafe.address}</Text>
         {cafe.themes.length > 0 && <Text style={s.tags}>{cafe.themes.map((t) => `#${t}`).join('  ')}</Text>}
-        {cafe.tags.length > 0 && <Text style={s.keywords}>{cafe.tags.join(' · ')}</Text>}
 
-        <View style={s.actions}>
-          <Pressable style={[s.btn, s.btnMain]} onPress={() => Linking.openURL(mapUrl)}>
-            <Text style={s.btnMainText}>네이버 지도 · 사진 보기</Text>
-          </Pressable>
-          <Pressable style={s.btn} onPress={() => fav.toggle(cafe.id)}>
-            <Text style={s.btnText}>{fav.has(cafe.id) ? '♥ 저장됨' : '♡ 저장'}</Text>
-          </Pressable>
-        </View>
-        {site ? (
-          <Pressable onPress={() => Linking.openURL(site)}>
-            <Text style={s.tel}>↗ {siteLabel} 바로가기</Text>
-          </Pressable>
-        ) : null}
-        {cafe.telephone ? (
-          <Pressable onPress={() => Linking.openURL(`tel:${cafe.telephone}`)}>
-            <Text style={s.tel}>☎ {cafe.telephone}</Text>
-          </Pressable>
-        ) : null}
-
-        {/* 리뷰 요약 (시트 큐레이션) */}
+        {/* 왜 좋은지: 리뷰 요약 */}
         {(pros.length > 0 || cons.length > 0) && (
           <View style={s.summary}>
             <Text style={s.summaryTitle}>한눈에 보기</Text>
@@ -99,16 +91,41 @@ export default function CafeScreen() {
           </View>
         )}
 
-        {!verified && (
-          <View style={s.notice}>
-            <Text style={s.noticeTitle}>아직 방문 전인 카페예요</Text>
-            <Text style={s.noticeBody}>
-              {cafe.infoFrom?.length
-                ? '아래 메뉴·영업시간은 관광 홍보 자료 기준이라 지금과 다를 수 있어요. 맛·뷰·인테리어 평가는 직접 다녀온 뒤 채워질 예정이에요.'
-                : '메뉴판과 맛·뷰·인테리어 평가는 직접 다녀온 뒤 채워질 예정이에요.'}
-            </Text>
+        {/* 갈지 정할 때 필요한 것: 영업시간 · 휴무일 · 리뷰 수 */}
+        {(cafe.hours || closedDays || visitors != null || blogs != null) && (
+          <View style={s.quick}>
+            {cafe.hours && <InfoRow label="영업시간" value={cafe.hours} />}
+            {closedDays && <InfoRow label="휴무일" value={closedDays} />}
+            {(visitors != null || blogs != null) && (
+              <InfoRow
+                label="리뷰"
+                value={[
+                  visitors != null ? `방문자 ${reviewLabel(visitors, cafe.curated?.naverVisitorReviewsLowerBound)}` : '',
+                  blogs != null ? `블로그 ${reviewLabel(blogs, cafe.curated?.naverBlogReviewsLowerBound)}` : '',
+                ].filter(Boolean).join(' · ') + (cafe.curated?.naverReviewAt ? `  (네이버, ${cafe.curated.naverReviewAt} 기준)` : ' (네이버)')}
+              />
+            )}
           </View>
         )}
+
+        <View style={s.actions}>
+          <Pressable style={[s.btn, s.btnMain]} onPress={() => Linking.openURL(mapUrl)}>
+            <Text style={s.btnMainText}>네이버 지도 · 사진 보기</Text>
+          </Pressable>
+          <Pressable style={s.btn} onPress={() => fav.toggle(cafe.id)}>
+            <Text style={s.btnText}>{fav.has(cafe.id) ? '♥ 저장됨' : '♡ 저장'}</Text>
+          </Pressable>
+        </View>
+        {site ? (
+          <Pressable onPress={() => Linking.openURL(site)}>
+            <Text style={s.tel}>↗ {siteLabel} 바로가기</Text>
+          </Pressable>
+        ) : null}
+        {cafe.telephone ? (
+          <Pressable onPress={() => Linking.openURL(`tel:${cafe.telephone}`)}>
+            <Text style={s.tel}>☎ {cafe.telephone}</Text>
+          </Pressable>
+        ) : null}
 
         {/* 시그니처 */}
         {cafe.signature.length > 0 && (
@@ -155,10 +172,10 @@ export default function CafeScreen() {
           </Section>
         )}
 
-        {(cafe.hours || cafe.parking) && (
+        {(priceRange || cafe.parking) && (
           <Section title="이용 정보">
-            {cafe.hours && <Text style={s.info}>영업시간 · {cafe.hours}</Text>}
-            {cafe.parking && <Text style={s.info}>주차 · {cafe.parking}</Text>}
+            {priceRange && <InfoRow label="가격대" value={priceRange} />}
+            {cafe.parking && <InfoRow label="주차" value={cafe.parking} />}
           </Section>
         )}
 
@@ -180,6 +197,16 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** 이용 정보 한 줄: 왼쪽 항목 이름, 오른쪽 내용 (긴 내용은 줄바꿈) */
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={s.infoRow}>
+      <Text style={s.infoLabel}>{label}</Text>
+      <Text style={s.infoValue}>{value}</Text>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   wrap: { padding: 20, paddingBottom: 56 },
   photos: { marginHorizontal: -20, paddingHorizontal: 20, marginBottom: 16 },
@@ -187,10 +214,8 @@ const s = StyleSheet.create({
   photoCap: { fontSize: 11, color: color.sub, marginTop: 4 },
   name: { fontSize: 24, fontWeight: '800', color: color.ink },
   pickBadge: { alignSelf: 'flex-start', marginTop: 6, fontSize: 12, fontWeight: '700', color: '#8A5A12', backgroundColor: '#FBEFD9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
-  cat: { fontSize: 13, color: color.accent, marginTop: 4, fontWeight: '600' },
   addr: { fontSize: 14, color: color.sub, marginTop: 6 },
   tags: { fontSize: 13, color: color.accent, marginTop: 8 },
-  keywords: { fontSize: 12, color: color.sub, marginTop: 4, lineHeight: 18 },
   summary: { backgroundColor: color.card, borderRadius: 14, borderWidth: 1, borderColor: color.line, padding: 14, marginTop: 16, gap: 8 },
   summaryTitle: { fontSize: 15, fontWeight: '800', color: color.ink },
   sumRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
@@ -205,9 +230,6 @@ const s = StyleSheet.create({
   btnMain: { flex: 1, backgroundColor: '#03C75A', borderColor: '#03C75A', alignItems: 'center' },
   btnMainText: { color: '#fff', fontWeight: '700' },
   tel: { marginTop: 10, color: color.brand },
-  notice: { marginTop: 20, backgroundColor: color.brandSoft, borderRadius: 12, padding: 14 },
-  noticeTitle: { fontWeight: '700', color: color.brand },
-  noticeBody: { marginTop: 4, color: color.sub, fontSize: 13, lineHeight: 19 },
   section: { marginTop: 26 },
   sectionTitle: { fontSize: 17, fontWeight: '800', color: color.ink, marginBottom: 12 },
   sigCard: { backgroundColor: color.card, borderRadius: 12, borderWidth: 1, borderColor: color.line, padding: 14, marginBottom: 8 },
@@ -224,6 +246,10 @@ const s = StyleSheet.create({
   menuRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: color.line },
   menuName: { fontSize: 15, color: color.ink },
   menuPrice: { fontSize: 15, color: color.ink, fontWeight: '600' },
-  info: { fontSize: 14, color: color.ink, marginBottom: 6 },
+  infoRow: { flexDirection: 'row', gap: 10, marginBottom: 8 },
+  infoLabel: { width: 56, fontSize: 13, color: color.sub, fontWeight: '600', lineHeight: 20 },
+  infoValue: { flex: 1, fontSize: 14, color: color.ink, lineHeight: 20 },
+  area: { fontSize: 14, color: color.brand, fontWeight: '700', marginTop: 6 },
+  quick: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderColor: color.line },
   source: { marginTop: 32, fontSize: 11, color: color.sub, textAlign: 'center' },
 });
