@@ -128,5 +128,7 @@ export type Cafe = {
 /** 앱이 실제로 쓰는 모양: 프랜차이즈 판단 결과가 붙어 있다 */
 export type CafeView = Cafe & {
   isFranchise: boolean;
+  /** 대표 태그 (src/data/tags.ts 규칙으로 tags 를 묶은 것) — 필터·카드용 */
+  themes: string[];
   brand?: string;
 };

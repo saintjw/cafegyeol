@@ -5,7 +5,7 @@ import { CafeCard } from '@/components/CafeCard';
 import { CafeMap } from '@/components/CafeMap';
 import { Chip } from '@/components/Chip';
 import { SearchBox } from '@/components/SearchBox';
-import { franchiseCafesOf, groupByBrand, localCafesOf, searchCafes, tagsIn } from '@/data/cafes';
+import { franchiseCafesOf, groupByBrand, localCafesOf, searchCafes, themesIn } from '@/data/cafes';
 import { cityById } from '@/data/regions';
 import { color } from '@/lib/theme';
 
@@ -25,12 +25,12 @@ export default function CityScreen() {
   const local = useMemo(() => localCafesOf(cityId), [cityId]);
   const franchise = useMemo(() => franchiseCafesOf(cityId), [cityId]);
   const pool = kind === 'local' ? local : franchise;
-  const tags = useMemo(() => tagsIn(pool), [pool]);
+  const themes = useMemo(() => themesIn(pool), [pool]);
 
   const shown = useMemo(() => {
     let list = query.trim() ? searchCafes(query, pool) : pool;
     if (verifiedOnly) list = list.filter((c) => c.status === 'verified');
-    if (tag) list = list.filter((c) => c.tags.includes(tag));
+    if (tag) list = list.filter((c) => c.themes.includes(tag));
     return list;
   }, [pool, query, verifiedOnly, tag]);
 
@@ -62,8 +62,8 @@ export default function CityScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
           <Chip label="전체" on={!verifiedOnly && !tag} onPress={() => { setVerifiedOnly(false); setTag(null); }} />
           <Chip label="직접 확인" on={verifiedOnly} onPress={() => setVerifiedOnly(!verifiedOnly)} />
-          {tags.map((t) => (
-            <Chip key={t} label={`#${t}`} on={tag === t} onPress={() => setTag(tag === t ? null : t)} />
+          {themes.map(({ theme, count }) => (
+            <Chip key={theme} label={`${theme} ${count}`} on={tag === theme} onPress={() => setTag(tag === theme ? null : theme)} />
           ))}
         </ScrollView>
       )}

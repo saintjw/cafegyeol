@@ -54,7 +54,8 @@ export default function CafeScreen() {
           <Text style={s.pickBadge}>관광 추천 · {cafe.pick.map((p) => p.label.split(' ')[0]).join(', ')}</Text>
         ) : null}
         <Text style={s.addr}>{cafe.roadAddress ?? cafe.address}</Text>
-        {cafe.tags.length > 0 && <Text style={s.tags}>{cafe.tags.map((t) => `#${t}`).join('  ')}</Text>}
+        {cafe.themes.length > 0 && <Text style={s.tags}>{cafe.themes.map((t) => `#${t}`).join('  ')}</Text>}
+        {cafe.tags.length > 0 && <Text style={s.keywords}>{cafe.tags.join(' · ')}</Text>}
 
         <View style={s.actions}>
           <Pressable style={[s.btn, s.btnMain]} onPress={() => Linking.openURL(mapUrl)}>
@@ -166,6 +167,7 @@ const s = StyleSheet.create({
   cat: { fontSize: 13, color: color.accent, marginTop: 4, fontWeight: '600' },
   addr: { fontSize: 14, color: color.sub, marginTop: 6 },
   tags: { fontSize: 13, color: color.accent, marginTop: 8 },
+  keywords: { fontSize: 12, color: color.sub, marginTop: 4, lineHeight: 18 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 16 },
   btn: { borderWidth: 1, borderColor: color.line, backgroundColor: color.card, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   btnText: { color: color.ink, fontWeight: '600' },

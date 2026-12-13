@@ -7,6 +7,7 @@ import manualCafes from './manual.json';
 import overrides from './overrides.json';
 import picks from './picks.generated.json';
 import { sampleCafes } from './samples';
+import { themeCounts, themesOf } from './tags';
 
 /**
  * 데이터 합치는 순서
@@ -79,7 +80,7 @@ export function brandOf(name: string): string | undefined {
 const toView = (c: Cafe): CafeView => {
   const brand = brandOf(c.name);
   const isFranchise = c.franchise ?? !!brand;
-  return { ...c, isFranchise, brand: isFranchise ? brand ?? c.name.split(' ')[0] : undefined };
+  return { ...c, isFranchise, brand: isFranchise ? brand ?? c.name.split(' ')[0] : undefined, themes: themesOf(c.tags) };
 };
 
 const all: CafeView[] = withSamples.filter((c) => !c.hidden).map(toView);
@@ -106,8 +107,8 @@ export function groupByBrand(cafes: CafeView[]) {
     .map(([title, data]) => ({ title, data }));
 }
 
-export const tagsIn = (cafes: CafeView[]) =>
-  [...new Set(cafes.flatMap((c) => c.tags))].sort((a, b) => a.localeCompare(b, 'ko'));
+/** 목록에 있는 대표 태그와 카페 수 (필터 칩용) */
+export const themesIn = (cafes: CafeView[]) => themeCounts(cafes);
 
 // ── 검색 ─────────────────────────────────────────
 /** 이름·주소(동네)·태그·업종·메뉴로 찾기. 띄어쓰기 무시, 여러 단어는 모두 포함해야 함 */
@@ -125,6 +126,7 @@ export function searchCafes(query: string, pool: CafeView[] = all) {
         norm(c.curated?.area),
         norm(c.curated?.mainMenu),
         ...c.tags.map(norm),
+        ...c.themes.map(norm),
         ...c.signature.map((m) => norm(m.name)),
         ...c.menu.flatMap((s) => s.items.map((m) => norm(m.name))),
       ].join('|');

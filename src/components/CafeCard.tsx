@@ -38,8 +38,10 @@ export function CafeCard({ cafe, showCity }: { cafe: CafeView; showCity?: boolea
           {sig && <Text style={s.sig} numberOfLines={1}>시그니처 · {sig}</Text>}
         </View>
 
-        {cafe.tags.length > 0 && (
-          <Text style={s.tags} numberOfLines={1}>{cafe.tags.map((t) => `#${t}`).join(' ')}</Text>
+        {(cafe.themes.length > 0 || cafe.tags.length > 0) && (
+          <Text style={s.tags} numberOfLines={1}>
+            {(cafe.themes.length ? cafe.themes : cafe.tags).slice(0, 3).map((t) => `#${t}`).join(' ')}
+          </Text>
         )}
         </View>
         </View>
