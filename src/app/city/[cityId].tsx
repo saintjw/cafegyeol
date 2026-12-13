@@ -5,7 +5,7 @@ import { CafeCard } from '@/components/CafeCard';
 import { CafeMap } from '@/components/CafeMap';
 import { Chip } from '@/components/Chip';
 import { SearchBox } from '@/components/SearchBox';
-import { franchiseCafesOf, groupByBrand, localCafesOf, searchCafes, themesIn } from '@/data/cafes';
+import { FRANCHISE_READY, franchiseCafesOf, groupByBrand, localCafesOf, searchCafes, themesIn } from '@/data/cafes';
 import { cityPhotos } from '@/data/city-photos.generated';
 import { cityById } from '@/data/regions';
 import { color } from '@/lib/theme';
@@ -56,9 +56,14 @@ export default function CityScreen() {
       )}
       <View style={s.segment}>
         <Seg label={`로컬 카페 ${local.length}`} on={kind === 'local'} onPress={() => switchKind('local')} />
-        <Seg label={`프랜차이즈 ${franchise.length}`} on={kind === 'franchise'} onPress={() => switchKind('franchise')} />
+        <Seg
+          label={FRANCHISE_READY ? `프랜차이즈 ${franchise.length}` : '프랜차이즈 준비 중'}
+          on={kind === 'franchise'}
+          onPress={() => switchKind('franchise')}
+        />
       </View>
 
+      {(kind === 'local' || FRANCHISE_READY) && (
       <View style={s.searchRow}>
         <View style={{ flex: 1 }}>
           <SearchBox value={query} onChangeText={setQuery} placeholder={`${city.name}에서 이름·동네·메뉴 검색`} />
@@ -67,6 +72,7 @@ export default function CityScreen() {
           <Text style={s.modeText}>{mode === 'list' ? '지도' : '목록'}</Text>
         </Pressable>
       </View>
+      )}
 
       {kind === 'local' && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
@@ -89,7 +95,17 @@ export default function CityScreen() {
       <Stack.Screen options={{ title: `${city.name} 카페` }} />
       {header}
 
-      {mode === 'map' ? (
+      {kind === 'franchise' && !FRANCHISE_READY ? (
+        <View style={s.soon}>
+          <Text style={s.soonTitle}>프랜차이즈는 준비 중이에요</Text>
+          <Text style={s.soonBody}>
+            {city.name}의 프랜차이즈 매장은 위치와 기본 정보만 따로 모아 곧 보여 드릴게요.{'\n'}그동안 로컬 카페를 먼저 둘러보세요.
+          </Text>
+          <Pressable style={s.soonBtn} onPress={() => switchKind('local')}>
+            <Text style={s.soonBtnText}>로컬 카페 보기</Text>
+          </Pressable>
+        </View>
+      ) : mode === 'map' ? (
         <View style={s.mapWrap}>
           <CafeMap cafes={shown} />
         </View>
@@ -151,4 +167,9 @@ const s = StyleSheet.create({
   brand: { fontSize: 16, fontWeight: '800', color: color.ink, marginTop: 14, marginBottom: 8 },
   brandCount: { fontSize: 13, fontWeight: '600', color: color.sub },
   empty: { textAlign: 'center', color: color.sub, marginTop: 40 },
+  soon: { marginHorizontal: 16, marginTop: 8, padding: 20, borderRadius: 14, backgroundColor: color.card, borderWidth: 1, borderColor: color.line, alignItems: 'center', gap: 10 },
+  soonTitle: { fontSize: 16, fontWeight: '800', color: color.ink },
+  soonBody: { fontSize: 14, color: color.sub, textAlign: 'center', lineHeight: 21 },
+  soonBtn: { marginTop: 4, backgroundColor: color.brand, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 10 },
+  soonBtnText: { color: '#fff', fontWeight: '700' },
 });

@@ -83,7 +83,16 @@ const toView = (c: Cafe): CafeView => {
   return { ...c, isFranchise, brand: isFranchise ? brand ?? c.name.split(' ')[0] : undefined, themes: themesOf(c.tags) };
 };
 
-const all: CafeView[] = withSamples.filter((c) => !c.hidden).map(toView);
+/**
+ * 프랜차이즈는 전국 수집(상가정보 공공데이터)을 마칠 때까지 '준비 중'.
+ * false 인 동안 목록·검색·즐겨찾기 어디에도 나오지 않는다 (데이터는 그대로 둠).
+ */
+export const FRANCHISE_READY = false;
+
+const all: CafeView[] = withSamples
+  .filter((c) => !c.hidden)
+  .map(toView)
+  .filter((c) => FRANCHISE_READY || !c.isFranchise);
 
 /** 직접 확인 → 큐레이션·추천(관광공사·지자체) → 나머지, 같은 순위는 이름순 */
 const rank = (c: CafeView) => (c.status === 'verified' ? 0 : c.curated || c.pick?.length ? 1 : 2);
